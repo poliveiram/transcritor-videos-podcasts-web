@@ -237,9 +237,23 @@ Ou um arquivo com um link por linha (linhas começando com `#` são ignoradas):
 python transcrever_youtube.py --arquivo "C:\Users\SEU-USUARIO\Downloads\links.txt"
 ```
 
-> **Só links do YouTube** (`youtube.com`, `youtu.be`, `m.youtube.com` e `music.youtube.com`) são aceitos. Links de outros sites são recusados, por segurança: veja a seção [Segurança](#segurança).
+> **Links aceitos:** do YouTube (`youtube.com`, `youtu.be`, `m.youtube.com` e `music.youtube.com`) e **episódios do Apple Podcasts** (`podcasts.apple.com`, com `?i=` no fim). Links de outros sites são recusados, por segurança: veja a seção [Segurança](#segurança).
 
 > **Playlist ou vídeo?** Um link de playlist (`youtube.com/playlist?list=...`) traz todos os vídeos dela. Um link de vídeo aberto dentro de uma playlist (`watch?v=...&list=...`) traz **só aquele vídeo**.
+
+### Episódios de podcast (Apple Podcasts)
+
+No site [podcasts.apple.com](https://podcasts.apple.com), abra o episódio, clique em **⋯ → Copiar link** e use o link como qualquer outro:
+
+```
+python transcrever_youtube.py "https://podcasts.apple.com/br/podcast/nome-do-episodio/id1146613549?i=1000799311664"
+```
+
+- O link precisa ter o `?i=` no fim: é o código do episódio. O link do podcast inteiro (sem `?i=`) ainda não é aceito; séries inteiras vêm numa próxima versão.
+- Podcasts não têm legenda: o episódio vai **direto para o Whisper**, e o plano da rodada mostra o tempo estimado antes de começar. Um episódio de uma hora leva bem mais que um vídeo com legenda.
+- O arquivo traz o nome do podcast no cabeçalho e termina com `[ap` + o código do episódio`]`, ex.: `Naruhodo #478 - Por que mexemos os braços ao andar [ap1000799311664].md`. Assim, episódios já transcritos são pulados, como os vídeos.
+- No `.md`, as marcações de tempo aparecem em negrito, sem link: o Apple Podcasts não tem link para um ponto do episódio.
+- O áudio fica no servidor de quem publica o podcast. Antes de baixar, o script confere que esse servidor está na internet, e não no seu computador ou na sua rede local (veja [Segurança](#segurança)).
 
 Opções extras:
 
@@ -271,7 +285,9 @@ Na primeira vez que o Whisper for usado, o modelo é baixado da internet (o `sma
   ```
 
   Rode com o `.venv` ligado. Dá para desfazer: é só instalar a versão anterior.
-- **"só links do YouTube são aceitos"**: o link não é do YouTube, ou foi encurtado por outro serviço (como bit.ly). Abra o link no navegador e copie o endereço que aparece na barra, já no YouTube.
+- **"só links do YouTube ou de episódios do Apple Podcasts são aceitos"**: o link é de outro site, ou foi encurtado por outro serviço (como bit.ly). Abra o link no navegador e copie o endereço que aparece na barra.
+- **"do Apple Podcasts, por enquanto só links de episódio"**: o link é do podcast inteiro. Abra o episódio que você quer e use **⋯ → Copiar link**.
+- **"o endereço do áudio não é um servidor público da internet; download recusado"**: o podcast aponta o áudio para um endereço do seu computador ou da rede local. É raro, e pode ser um feed adulterado: o script se recusa a baixar.
 - **"o Ollama não está aberto neste computador"**: abra o Ollama pelo menu Iniciar e rode de novo, ou responda `s` para continuar sem resumo.
 - **"O termo 'ollama' não é reconhecido"** logo depois de instalar: feche e abra o Terminal.
 - **O resumo demora muito**: use o Qwen3 4B (o padrão do menu). Na CPU de um notebook, modelos de 8B são lentos em vídeos longos.
@@ -302,7 +318,7 @@ O título e as legendas são escritos por **desconhecidos** (os donos dos canais
 
 ## Testes automáticos
 
-O projeto tem testes automáticos na pasta `tests/`. Eles conferem, em menos de um segundo e sem acessar o YouTube, as partes mais fáceis de quebrar sem perceber: nomes de arquivo, parágrafos, marcação de tempo, os formatos txt/md/srt, a escolha da legenda, a pausa entre vídeos, a reação a bloqueio, a estimativa de tempo, o resumo com IA local (sem rodar o Ollama de verdade: pergunta, menu, barra de progresso, pedido à IA, estimativas e plano da rodada) e as proteções de segurança (só links do YouTube, aviso e conteúdo de terceiros neutralizado).
+O projeto tem testes automáticos na pasta `tests/`. Eles conferem, em menos de um segundo e sem acessar o YouTube, as partes mais fáceis de quebrar sem perceber: nomes de arquivo, parágrafos, marcação de tempo, os formatos txt/md/srt, a escolha da legenda, a pausa entre vídeos, a reação a bloqueio, a estimativa de tempo, o resumo com IA local (sem rodar o Ollama de verdade: pergunta, menu, barra de progresso, pedido à IA, estimativas e plano da rodada) e as proteções de segurança (só links do YouTube e de episódios do Apple Podcasts, áudio de podcast só de servidores públicos, aviso e conteúdo de terceiros neutralizado).
 
 Para rodar, com o `.venv` ligado e na pasta do projeto:
 

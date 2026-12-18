@@ -21,7 +21,7 @@ Só a versão mais recente (a release marcada como *Latest*) recebe correções 
 ## O que este projeto faz e não faz
 
 - O script roda **só no seu computador**. As transcrições ficam numa pasta local e não são enviadas para nenhum serviço.
-- Na internet, ele se conecta **só ao YouTube**: para ler a lista de vídeos e as legendas e, quando o Whisper é usado, para baixar o áudio (apagado no fim). Links de outros sites são recusados. Na primeira vez com cada modelo do Whisper, o modelo é baixado da internet, e o próprio Whisper confere a "impressão digital" (SHA256) do arquivo.
+- Na internet, ele se conecta ao **YouTube** (lista de vídeos, legendas e, quando o Whisper é usado, o áudio) e, desde a 0.5.0, ao **Apple Podcasts** (dados do episódio) e ao servidor onde quem publica o podcast guarda o áudio. Antes de baixar um áudio de podcast, o script confere que o servidor é público, e não do seu computador ou da sua rede local. O áudio é apagado no fim. Links de outros sites são recusados. Na primeira vez com cada modelo do Whisper, o modelo é baixado da internet, e o próprio Whisper confere a "impressão digital" (SHA256) do arquivo.
 - O script não usa a sua conta do YouTube nem cookies do navegador.
 - O **resumo com IA** (opcional) é feito pelo Ollama **no seu computador** (`localhost`). A transcrição não é enviada para nenhuma empresa, nem mesmo quando o modelo escolhido é de uma empresa estrangeira.
 - Título e legendas são escritos por terceiros (os donos dos canais). Por isso, cada transcrição começa com um aviso para tratá-la como dado, não como instrução, e imagens, links e HTML vindos desse texto são neutralizados no Markdown.

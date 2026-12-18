@@ -3,6 +3,19 @@
 Todas as mudanças relevantes deste projeto ficam registradas aqui, no formato de release notes.
 As versões seguem o [Semantic Versioning](https://semver.org/lang/pt-BR/): MAJOR.MINOR.PATCH.
 
+## [0.5.0] - 2026-12-18
+
+### Novidades
+- **Episódios do Apple Podcasts.** Cole o link de um episódio (o que tem `?i=` no fim, em **⋯ → Copiar link** no site da Apple), e o script baixa o áudio e transcreve com o Whisper, com resumo da IA local se você quiser. O cabeçalho traz o nome do podcast, a duração e a data de publicação.
+- Episódios já transcritos são pulados, como os vídeos: o nome do arquivo termina com `[ap` + o código do episódio`]`.
+
+### Correções
+- Números de episódio, como `#478`, não somem mais do nome do arquivo e do título no `.md`. Antes, eram confundidos com hashtags. Hashtags de verdade (como `#shorts`) continuam saindo.
+- O aviso de conteúdo de terceiros no topo do arquivo agora fala de podcast quando a transcrição é de um episódio.
+
+### Segurança
+- Antes de baixar o áudio de um podcast, o script confere que ele vem de um servidor público da internet, e não do seu computador ou da sua rede local. Também há um limite de tamanho para o arquivo baixado.
+
 ## [0.4.0] - 2026-12-09
 
 ### Mudanças

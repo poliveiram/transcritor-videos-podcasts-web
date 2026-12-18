@@ -12,6 +12,7 @@ Como rodar (com o .venv ligado, na pasta do projeto):
 import io
 import json
 import re
+import sys
 import urllib.error
 from urllib.parse import urlparse
 from pathlib import Path
@@ -265,7 +266,7 @@ def test_link_de_fora_do_youtube_vira_falha_sem_ser_aberto(monkeypatch):
     resultado = t.Resultado()
     t.coletar_videos(["https://outro-site.exemplo/video.mp4"], resultado)
     assert abertos == []
-    assert resultado.falhas == [("https://outro-site.exemplo/video.mp4", "não é um link do YouTube")]
+    assert resultado.falhas == [("https://outro-site.exemplo/video.mp4", "não é um link do YouTube nem do Apple Podcasts")]
     assert resultado.sugerir_atualizacao is False
 
 
@@ -848,3 +849,121 @@ def test_plano_pergunta_completo_ou_rapido_so_com_video_longo(capsys):
 
     t.planejar_rodada([VIDEO], [], "small", t.ConfigResumo(ativo=True), entrada=respostas("s"))
     assert "Vídeos longos" not in capsys.readouterr().out
+
+
+# ---------------------------------------------------------------------------
+# Apple Podcasts (episódios)
+# ---------------------------------------------------------------------------
+
+EPISODIO_APPLE = "https://podcasts.apple.com/br/podcast/naruhodo-478/id1146613549?i=1000799311664"
+
+
+def test_aceita_link_de_episodio_do_apple_podcasts():
+    assert t.link_aceito(EPISODIO_APPLE) == ("apple", EPISODIO_APPLE)
+    assert t.link_aceito("https://www.youtube.com/watch?v=dQw4w9WgXcQ")[0] == "youtube"
+
+
+@pytest.mark.parametrize(
+    "link",
+    [
+        "https://podcasts.apple.com/br/podcast/naruhodo/id1146613549",  # podcast inteiro, sem ?i=
+        "http://podcasts.apple.com/br/podcast/x/id1?i=1000799311664",  # sem HTTPS
+        "https://podcasts.apple.com.outro-site.exemplo/podcast/x?i=1000799311664",  # domínio parecido
+        "https://outro-site.exemplo/?podcasts.apple.com&i=1000799311664",
+    ],
+)
+def test_recusa_links_da_apple_que_nao_sao_episodio_ou_sao_imitacao(link):
+    assert t.link_aceito(link) is None
+
+
+def test_podcast_inteiro_da_apple_tem_mensagem_propria(monkeypatch):
+    monkeypatch.setattr(t, "expandir_episodio_apple", lambda link: pytest.fail("não deveria abrir o link"))
+    resultado = t.Resultado()
+    t.coletar_videos(["https://podcasts.apple.com/br/podcast/naruhodo/id1146613549"], resultado)
+    assert resultado.falhas[0][1] == "link do podcast inteiro (ainda não aceito)"
+
+
+def test_episodio_da_apple_vira_video_com_codigo_proprio(monkeypatch):
+    class YdlFalso:
+        def __init__(self, opcoes):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *erro):
+            return False
+
+        def extract_info(self, link, download=False):
+            return {"id": "1000799311664", "title": "Naruhodo #478", "series": "Naruhodo", "duration": 3075}
+
+    import types
+    monkeypatch.setitem(sys.modules, "yt_dlp", types.SimpleNamespace(YoutubeDL=YdlFalso))
+    video = t.expandir_episodio_apple(EPISODIO_APPLE)[0]
+    assert (video.id, video.canal, video.origem, video.url) == ("ap1000799311664", "Naruhodo", "apple", EPISODIO_APPLE)
+    assert t.PADRAO_ID_NO_ARQUIVO.search(t.nome_de_arquivo(video)).group(1) == "ap1000799311664"
+
+
+def test_markdown_de_podcast_nao_tem_link_de_tempo_do_youtube():
+    video = t.Video(id="ap1000799311664", titulo="Naruhodo #478", canal="Naruhodo", origem="apple", pagina=EPISODIO_APPLE)
+    texto = t.texto_md([t.Trecho(0, 5, "olá")], video, t.Fonte("Whisper (modelo small)", "pt"))
+    assert "youtu.be" not in texto
+    assert "**00:00** olá" in texto
+    assert 'podcast: "Naruhodo"' in texto
+
+
+@pytest.mark.parametrize(
+    "url, esperado",
+    [
+        ("https://8.8.8.8/episodio.mp3", True),
+        ("http://127.0.0.1:11434/api/tags", False),  # o próprio computador (ex.: o Ollama)
+        ("http://192.168.0.1/", False),  # rede local (ex.: o roteador)
+        ("http://169.254.169.254/", False),
+        ("http://[::1]/", False),
+        ("file:///C:/Windows/win.ini", False),
+        ("", False),
+    ],
+)
+def test_audio_de_podcast_so_vem_de_servidor_publico(url, esperado):
+    assert t.endereco_publico(url) is esperado
+
+
+def test_download_de_podcast_e_recusado_se_algum_endereco_for_local(monkeypatch, tmp_path):
+    baixados = []
+
+    class YdlFalso:
+        def __init__(self, opcoes):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *erro):
+            return False
+
+        def extract_info(self, link, download=False):
+            return {"url": "https://8.8.8.8/a.mp3", "formats": [{"url": "http://127.0.0.1:11434/api/tags"}]}
+
+        def download(self, links):
+            baixados.append(links)
+
+    import types
+    monkeypatch.setitem(sys.modules, "yt_dlp", types.SimpleNamespace(YoutubeDL=YdlFalso))
+    video = t.Video(id="ap1000799311664", titulo="x", origem="apple", pagina=EPISODIO_APPLE)
+    with pytest.raises(RuntimeError, match="download recusado"):
+        t.baixar_audio(video, tmp_path)
+    assert baixados == []
+
+
+def test_numero_do_episodio_nao_e_tratado_como_hashtag():
+    video = t.Video(id="ap1000799311664", titulo="Naruhodo #478 - Por que mexemos os braços? #ciencia", origem="apple")
+    assert t.nome_de_arquivo(video) == "Naruhodo #478 - Por que mexemos os braços [ap1000799311664]"
+    texto = t.texto_md([t.Trecho(0, 5, "olá")], video, t.Fonte("Whisper (modelo small)", "pt"))
+    assert "# Naruhodo #478 - Por que mexemos os braços?\n" in texto
+
+
+def test_aviso_de_terceiros_fala_de_podcast_no_episodio():
+    video = t.Video(id="ap1000799311664", titulo="x", origem="apple")
+    fonte = t.Fonte("Whisper (modelo small)", "pt")
+    assert t.texto_txt([t.Trecho(0, 5, "olá")], video, fonte).startswith(f"Aviso: {t.AVISO_TERCEIROS_PODCAST}\n")
+    assert f"> **Aviso:** {t.AVISO_TERCEIROS_PODCAST}" in t.texto_md([t.Trecho(0, 5, "olá")], video, fonte)

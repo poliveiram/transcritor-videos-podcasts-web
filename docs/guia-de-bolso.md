@@ -1,7 +1,7 @@
 # Guia de bolso: transcritor-youtube
 
 Consulta rápida para usar o transcritor no dia a dia. Para os detalhes, veja o [README](../README.md).
-Vale para a versão **v0.4.0**. Computador: Windows, Terminal (PowerShell).
+Vale para a versão **v0.5.0**. Computador: Windows, Terminal (PowerShell).
 
 ---
 
@@ -42,6 +42,8 @@ python transcrever_youtube.py "LINK" --idioma en --sem-resumo
 ```
 
 > **Playlist ou vídeo?** Um link `youtube.com/playlist?list=...` traz a playlist inteira. Um link `watch?v=...&list=...` traz **só aquele vídeo**.
+
+> **Podcast do Apple Podcasts:** no site podcasts.apple.com, abra o episódio, use **⋯ → Copiar link** e passe o link normalmente. Ele precisa ter `?i=` no fim (é o episódio). O episódio vai direto para o Whisper, porque podcast não tem legenda.
 
 ---
 
@@ -85,7 +87,8 @@ python transcrever_youtube.py "LINK" --idioma en --sem-resumo
 | Erros em links ou legendas que antes funcionavam | Atualize as bibliotecas do YouTube (seção 6). O próprio script mostra essa dica no fim. |
 | `o Ollama não está aberto` | Abra o Ollama pelo menu Iniciar e rode de novo, ou siga sem resumo. |
 | `O termo 'ollama' não é reconhecido` | Feche e abra o Terminal. |
-| `só links do YouTube são aceitos` | Abra o link no navegador e copie o endereço do YouTube da barra (links encurtados, como bit.ly, são recusados). |
+| `só links do YouTube ou de episódios do Apple Podcasts são aceitos` | Abra o link no navegador e copie o endereço da barra (links encurtados, como bit.ly, são recusados). |
+| `do Apple Podcasts, por enquanto só links de episódio` | O link é do podcast inteiro: abra o episódio e use **⋯ → Copiar link**. |
 | `vídeo com restrição de idade` ou `privado` | Não há o que fazer: o script não usa a sua conta do YouTube. |
 | A linha não mostra `(.venv)` | Rode de novo o passo 1. |
 | O resumo demora demais | Use o Qwen3 4B, ou o modo **rápido** (`r`) nos vídeos longos. |
