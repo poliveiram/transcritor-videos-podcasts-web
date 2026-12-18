@@ -1,5 +1,5 @@
 """
-Testes automáticos do transcritor-youtube.
+Testes automáticos do transcritor-videos-podcasts-web.
 
 Eles conferem as partes mais frágeis do script sem acessar o YouTube nem rodar o Whisper:
 nomes de arquivo, parágrafos, marcação de tempo, formatos de saída, escolha da legenda,
@@ -20,7 +20,7 @@ from types import SimpleNamespace
 
 import pytest
 
-import transcrever_youtube as t
+import transcrever as t
 
 
 # ---------------------------------------------------------------------------
