@@ -28,6 +28,7 @@ Uso:
 """
 
 import argparse
+import contextlib
 import ipaddress
 import json
 import math
@@ -1348,6 +1349,44 @@ def explicar_erro_legenda(erro: Exception) -> str | None:
 # Passo 3: Whisper para os vídeos sem legenda
 # ---------------------------------------------------------------------------
 
+# Dica de vocabulário para o Whisper: nome do canal ou podcast, título e o começo da descrição.
+# Ajuda a acertar nomes próprios (ex.: "Naruhodo", os nomes dos apresentadores). O Whisper lê só o fim de textos
+# longos, então a dica é curta.
+TAMANHO_MAXIMO_DICA = 400
+CARACTERES_DA_DESCRICAO_NA_DICA = 250
+
+
+def dica_de_vocabulario(video: Video) -> str | None:
+    """
+    Texto curto, em frases, com os nomes que o Whisper deve conhecer antes de ouvir o áudio.
+    Tira links, e-mails, hashtags e emojis: eles não ajudam e poderiam aparecer na transcrição.
+    """
+
+    def limpar(texto: str | None) -> str:
+        if not texto:
+            return ""
+        texto = re.sub(r"https?://\S+|www\.\S+|\S+@\S+", " ", texto)
+        texto = PADRAO_HASHTAG.sub(" ", texto)
+        texto = "".join(letra for letra in texto if unicodedata.category(letra)[0] not in ("S", "C") or letra in " \n")
+        return re.sub(r"\s+", " ", texto).strip(" .-|,;:")
+
+    partes = [limpar(video.canal), limpar(video.titulo)]
+    descricao = limpar(video.descricao)
+    if descricao:
+        trecho = descricao[:CARACTERES_DA_DESCRICAO_NA_DICA]
+        if len(descricao) > CARACTERES_DA_DESCRICAO_NA_DICA and " " in trecho:
+            trecho = trecho.rsplit(" ", 1)[0]
+        partes.append(trecho.strip(" .-|,;:"))
+    frases = []
+    for parte in partes:
+        if parte and parte.lower() not in (frase.lower().rstrip(".?!") for frase in frases):
+            frases.append(parte if parte[-1] in ".?!" else parte + ".")
+    dica = " ".join(frases)
+    if len(dica) > TAMANHO_MAXIMO_DICA:
+        dica = dica[:TAMANHO_MAXIMO_DICA].rsplit(" ", 1)[0]
+    return dica or None
+
+
 def baixar_audio(video: Video, pasta: Path) -> Path:
     """Baixa só o áudio do vídeo (ou do episódio) para uma pasta temporária e devolve o caminho do arquivo."""
     import yt_dlp
@@ -1408,7 +1447,10 @@ def transcrever_com_whisper(
                 # language=None: o Whisper detecta sozinho o idioma falado (fiel ao original).
                 # fp16=False: no processador (CPU) o Whisper usa FP32; isso só evita um aviso.
                 # verbose=False: mostra a barra de progresso do próprio Whisper.
-                saida = modelo.transcribe(str(audio), language=None, fp16=False, verbose=False)
+                # initial_prompt: a dica de vocabulário (nomes do canal ou podcast, título e começo da descrição).
+                saida = modelo.transcribe(
+                    str(audio), language=None, fp16=False, verbose=False, initial_prompt=dica_de_vocabulario(video)
+                )
                 trechos = [
                     Trecho(inicio=s["start"], fim=s["end"], texto=s["text"].strip())
                     for s in saida["segments"]
@@ -1765,6 +1807,35 @@ def planejar_rodada(
         print(f"  Resposta inválida. Digite {', '.join(sorted({k for k in opcoes if len(k) == 1}))}.")
 
 
+# Windows: pede para não entrar em repouso enquanto a rodada roda (a tela ainda pode apagar).
+# Valores da função SetThreadExecutionState: ES_CONTINUOUS e ES_SYSTEM_REQUIRED.
+ES_CONTINUOUS = 0x80000000
+ES_SYSTEM_REQUIRED = 0x00000001
+
+
+@contextlib.contextmanager
+def manter_acordado():
+    """
+    Enquanto o bloco roda, o Windows não põe o computador em repouso por inatividade. No fim (ou se der erro, ou
+    com Ctrl+C), volta ao normal. Em outros sistemas não faz nada. Não impede o repouso quando se fecha a tampa.
+    """
+    kernel32 = None
+    if sys.platform == "win32":
+        try:
+            import ctypes
+
+            kernel32 = ctypes.windll.kernel32
+            if not kernel32.SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED):
+                kernel32 = None
+        except (AttributeError, OSError):
+            kernel32 = None
+    try:
+        yield kernel32 is not None
+    finally:
+        if kernel32 is not None:
+            kernel32.SetThreadExecutionState(ES_CONTINUOUS)
+
+
 def mostrar_resumo_final(resultado: Resultado, pasta_saida: Path, inicio: float) -> None:
     total_ok = len(resultado.por_legenda) + len(resultado.por_whisper)
     print("\n" + "=" * 60)
@@ -1906,30 +1977,32 @@ def main() -> None:
         return
     resultado.estimativa_resumos = est_resumos if decisao == "tudo" else None
 
-    # Passo 4: legendas (com resumo, se pedido)
-    falharam = (
-        salvar_legendas(manter, formatos, pasta_saida, args.idioma, resultado, config_resumo, ja_baixadas)
-        if manter
-        else []
-    )
-    if resultado.interrompido_por_bloqueio:
-        adiar(fila_whisper + falharam, resultado)
+    # Passos 4 e 5 podem levar horas: o computador fica acordado até o fim (a tela pode apagar).
+    with manter_acordado():
+        # Passo 4: legendas (com resumo, se pedido)
+        falharam = (
+            salvar_legendas(manter, formatos, pasta_saida, args.idioma, resultado, config_resumo, ja_baixadas)
+            if manter
+            else []
+        )
+        if resultado.interrompido_por_bloqueio:
+            adiar(fila_whisper + falharam, resultado)
+            mostrar_resumo_final(resultado, pasta_saida, inicio)
+            return
+
+        # Passo 5: Whisper (com resumo, se pedido)
+        if decisao == "so_legendas":
+            for video in fila_whisper + falharam:
+                resultado.falhas.append((video.titulo, "Whisper não usado nesta rodada"))
+        else:
+            if falharam:
+                print(f"\n{len(falharam)} vídeo(s) cuja legenda falhou também vão para o Whisper.")
+            if fila_whisper or falharam:
+                transcrever_com_whisper(
+                    fila_whisper + falharam, formatos, pasta_saida, args.modelo, resultado, est_whisper, config_resumo
+                )
+
         mostrar_resumo_final(resultado, pasta_saida, inicio)
-        return
-
-    # Passo 5: Whisper (com resumo, se pedido)
-    if decisao == "so_legendas":
-        for video in fila_whisper + falharam:
-            resultado.falhas.append((video.titulo, "Whisper não usado nesta rodada"))
-    else:
-        if falharam:
-            print(f"\n{len(falharam)} vídeo(s) cuja legenda falhou também vão para o Whisper.")
-        if fila_whisper or falharam:
-            transcrever_com_whisper(
-                fila_whisper + falharam, formatos, pasta_saida, args.modelo, resultado, est_whisper, config_resumo
-            )
-
-    mostrar_resumo_final(resultado, pasta_saida, inicio)
 
 
 if __name__ == "__main__":

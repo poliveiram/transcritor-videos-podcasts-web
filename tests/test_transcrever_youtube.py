@@ -967,3 +967,59 @@ def test_aviso_de_terceiros_fala_de_podcast_no_episodio():
     fonte = t.Fonte("Whisper (modelo small)", "pt")
     assert t.texto_txt([t.Trecho(0, 5, "olá")], video, fonte).startswith(f"Aviso: {t.AVISO_TERCEIROS_PODCAST}\n")
     assert f"> **Aviso:** {t.AVISO_TERCEIROS_PODCAST}" in t.texto_md([t.Trecho(0, 5, "olá")], video, fonte)
+
+
+# ---------------------------------------------------------------------------
+# Dica de vocabulário para o Whisper
+# ---------------------------------------------------------------------------
+
+def test_dica_traz_podcast_titulo_e_comeco_da_descricao_sem_links():
+    video = t.Video(
+        id="ap1000799311664",
+        titulo="Naruhodo #478 - Por que mexemos os braços ao andar? #ciencia 🚶",
+        canal="Naruhodo",
+        descricao="Ken Fujioka e Altay de Souza explicam. Apoie em https://exemplo.com ou escreva para podcast@exemplo.com.br",
+        origem="apple",
+    )
+    dica = t.dica_de_vocabulario(video)
+    assert dica.startswith("Naruhodo. Naruhodo #478 - Por que mexemos os braços ao andar? Ken Fujioka e Altay de Souza")
+    assert "http" not in dica and "@" not in dica and "#ciencia" not in dica and "🚶" not in dica
+
+
+def test_dica_e_curta_e_some_quando_nao_ha_nada():
+    longa = t.Video(id="XXXXXXXXXXX", titulo="Título", canal="Canal", descricao="palavra " * 500)
+    assert len(t.dica_de_vocabulario(longa)) <= t.TAMANHO_MAXIMO_DICA
+    assert t.dica_de_vocabulario(t.Video(id="XXXXXXXXXXX", titulo="")) is None
+
+
+def test_dica_nao_repete_o_nome_quando_canal_e_titulo_sao_iguais():
+    video = t.Video(id="XXXXXXXXXXX", titulo="Naruhodo", canal="Naruhodo")
+    assert t.dica_de_vocabulario(video) == "Naruhodo."
+
+
+# ---------------------------------------------------------------------------
+# Manter o computador acordado
+# ---------------------------------------------------------------------------
+
+def test_manter_acordado_liga_e_desliga_no_windows(monkeypatch):
+    chamadas = []
+
+    class Kernel32Falso:
+        def SetThreadExecutionState(self, estado):
+            chamadas.append(estado)
+            return 1
+
+    import types
+    monkeypatch.setattr(t.sys, "platform", "win32")
+    monkeypatch.setitem(sys.modules, "ctypes", types.SimpleNamespace(windll=types.SimpleNamespace(kernel32=Kernel32Falso())))
+    with pytest.raises(KeyboardInterrupt):
+        with t.manter_acordado() as ativo:
+            assert ativo is True
+            raise KeyboardInterrupt  # mesmo com Ctrl+C, volta ao normal
+    assert chamadas == [t.ES_CONTINUOUS | t.ES_SYSTEM_REQUIRED, t.ES_CONTINUOUS]
+
+
+def test_manter_acordado_nao_faz_nada_fora_do_windows(monkeypatch):
+    monkeypatch.setattr(t.sys, "platform", "linux")
+    with t.manter_acordado() as ativo:
+        assert ativo is False
