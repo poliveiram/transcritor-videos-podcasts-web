@@ -13,6 +13,7 @@ import io
 import json
 import re
 import sys
+import types
 import urllib.error
 from urllib.parse import urlparse
 from pathlib import Path
@@ -1136,3 +1137,59 @@ def test_faixa_do_soundcloud_nao_pergunta_quantos(monkeypatch):
         "https://soundcloud.com/naruhodopodcast/replay-123", entrada=lambda _: pytest.fail("não deveria perguntar")
     )
     assert [video.id for video in videos] == ["sc1123"]
+
+
+# ---------------------------------------------------------------------------
+# Modelos de nuvem do Ollama: nunca usados
+# ---------------------------------------------------------------------------
+
+@pytest.fixture(autouse=True)
+def zerar_modelos_de_nuvem():
+    t.MODELOS_DE_NUVEM_NO_OLLAMA.clear()
+    yield
+    t.MODELOS_DE_NUVEM_NO_OLLAMA.clear()
+
+
+@pytest.mark.parametrize(
+    "modelo, nuvem",
+    [
+        ("kimi-k2.6:cloud", True),
+        ("gpt-oss:120b-cloud", True),
+        ("Qwen3-Coder:480B-CLOUD", True),
+        ("deepseek-v3.1:671b-cloud", True),
+        ("qwen3:4b-instruct", False),
+        ("aya-expanse:8b", False),
+        ("cloudy-model:8b", False),
+    ],
+)
+def test_reconhece_modelos_de_nuvem_pelo_nome(modelo, nuvem):
+    assert t.eh_modelo_de_nuvem(modelo) is nuvem
+
+
+def test_modelos_de_nuvem_ficam_fora_dos_instalados(monkeypatch):
+    monkeypatch.setattr(
+        t,
+        "pedir_ao_ollama",
+        lambda caminho, **_: {
+            "models": [
+                {"name": "qwen3:4b-instruct", "model": "qwen3:4b-instruct"},
+                {"name": "kimi-k2.6:cloud", "model": "kimi-k2.6:cloud"},
+                {"name": "disfarcado:8b", "model": "disfarcado:8b", "remote_host": "https://ollama.com:443"},
+            ]
+        },
+    )
+    assert t.modelos_instalados() == {"qwen3:4b-instruct"}
+    assert t.modelo_proibido("disfarcado:8b")  # o Ollama o marcou como remoto
+
+
+def test_opcao_modelo_resumo_de_nuvem_e_recusada(monkeypatch):
+    monkeypatch.setattr(t, "modelos_instalados", lambda: {"qwen3:4b-instruct", "kimi-k2.6:cloud"})
+    args = types.SimpleNamespace(sem_resumo=False, resumo=True, modelo_resumo="kimi-k2.6:cloud")
+    config = t.decidir_resumo(args, ["md"], entrada=lambda _: "s")
+    assert config.ativo is False
+
+
+def test_pedido_a_modelo_de_nuvem_nunca_sai(monkeypatch):
+    monkeypatch.setattr(t, "pedir_ao_ollama_em_partes", lambda *a, **k: pytest.fail("não deveria pedir"))
+    with pytest.raises(RuntimeError, match="nuvem"):
+        t._conversar("kimi-k2.6:cloud", [], t.ProgressoResumo(ativo=False))

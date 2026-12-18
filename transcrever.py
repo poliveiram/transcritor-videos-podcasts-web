@@ -816,14 +816,48 @@ MENSAGEM_OLLAMA_FECHADO = (
 )
 
 
+def eh_modelo_de_nuvem(modelo: str) -> bool:
+    """
+    Modelos "de nuvem" do Ollama (ex.: kimi-k2.6:cloud, gpt-oss:120b-cloud) rodam nos servidores do Ollama:
+    o pedido vai para o Ollama do seu computador, e ele repassa a transcrição para a internet. O nome é a pista:
+    a etiqueta depois dos dois-pontos é "cloud" ou termina em "-cloud".
+    """
+    etiqueta = modelo.strip().lower().rpartition(":")[2] if ":" in modelo else ""
+    return etiqueta == "cloud" or etiqueta.endswith("-cloud") or modelo.strip().lower().endswith("-cloud")
+
+
+MODELOS_DE_NUVEM_NO_OLLAMA: set[str] = set()  # os que o próprio Ollama marca como remotos
+
+
 def modelos_instalados() -> set[str] | None:
-    """Nomes dos modelos já baixados no Ollama. None se o Ollama não estiver aberto."""
+    """
+    Nomes dos modelos que rodam neste computador. None se o Ollama não estiver aberto.
+    Modelos de nuvem ficam de fora: pelo nome ou porque o Ollama os marca como remotos (remote_host).
+    """
     try:
         modelos = pedir_ao_ollama("/api/tags").get("models", [])
     except (urllib.error.URLError, OSError, ValueError):
         return None
-    nomes = {m.get("name", "") for m in modelos} | {m.get("model", "") for m in modelos}
-    return nomes | {nome.removesuffix(":latest") for nome in nomes}
+    nomes = set()
+    for modelo in modelos:
+        nomes_do_modelo = {modelo.get("name", ""), modelo.get("model", "")}
+        nomes_do_modelo |= {nome.removesuffix(":latest") for nome in nomes_do_modelo}
+        nomes_do_modelo.discard("")
+        if modelo.get("remote_host") or modelo.get("remote_model"):
+            MODELOS_DE_NUVEM_NO_OLLAMA.update(nomes_do_modelo)
+        else:
+            nomes |= nomes_do_modelo
+    return {nome for nome in nomes if not eh_modelo_de_nuvem(nome)}
+
+
+def modelo_proibido(modelo: str) -> bool:
+    return eh_modelo_de_nuvem(modelo) or modelo in MODELOS_DE_NUVEM_NO_OLLAMA
+
+
+MENSAGEM_MODELO_DE_NUVEM = (
+    'o modelo "{modelo}" roda na nuvem do Ollama: a transcrição sairia do seu computador. '
+    "Este script só usa IA local. Escolha um modelo local (ex.: qwen3:4b-instruct) ou use --sem-resumo."
+)
 
 
 def problema_com_ollama(modelo: str) -> str | None:
@@ -831,6 +865,8 @@ def problema_com_ollama(modelo: str) -> str | None:
     instalados = modelos_instalados()
     if instalados is None:
         return MENSAGEM_OLLAMA_FECHADO
+    if modelo_proibido(modelo):
+        return MENSAGEM_MODELO_DE_NUVEM.format(modelo=modelo)
     if modelo not in instalados:
         return f'o modelo "{modelo}" ainda não foi baixado. Rode: ollama pull {modelo}'
     return None
@@ -1069,6 +1105,8 @@ def _receber_resumo(pedido: dict, progresso: ProgressoResumo) -> str:
 
 def _conversar(modelo: str, mensagens: list[dict], progresso: ProgressoResumo) -> str:
     """Um pedido ao Ollama, com a barra de progresso. Devolve o texto bruto que a IA escreveu."""
+    if modelo_proibido(modelo):  # segunda barreira: nunca manda a transcrição para um modelo de nuvem
+        raise RuntimeError(MENSAGEM_MODELO_DE_NUVEM.format(modelo=modelo))
     pedido = {
         "model": modelo,
         "messages": mensagens,
@@ -1839,6 +1877,11 @@ def decidir_resumo(args, formatos: list[str], entrada=input) -> ConfigResumo:
 
     if args.modelo_resumo:
         modelo = args.modelo_resumo
+        if modelo_proibido(modelo):
+            print(f"\nResumo com IA local: {MENSAGEM_MODELO_DE_NUVEM.format(modelo=modelo)}")
+            if not confirmar("Continuar sem o resumo?", entrada=entrada):
+                sys.exit("Nada foi transcrito.")
+            return ConfigResumo(ativo=False)
         if modelo not in instalados:
             print(f'\nResumo com IA local: o modelo "{modelo}" ainda não foi baixado. Rode: ollama pull {modelo}')
             if not confirmar("Continuar sem o resumo?", entrada=entrada):

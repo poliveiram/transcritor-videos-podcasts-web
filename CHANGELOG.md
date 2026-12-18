@@ -3,6 +3,11 @@
 Todas as mudanças relevantes deste projeto ficam registradas aqui, no formato de release notes.
 As versões seguem o [Semantic Versioning](https://semver.org/lang/pt-BR/): MAJOR.MINOR.PATCH.
 
+## [0.8.1] - 2026-12-18
+
+### Segurança
+- **Modelos de nuvem do Ollama são recusados.** Um modelo como `kimi-k2.6:cloud`, informado em `--modelo-resumo`, faria o Ollama do seu computador repassar a transcrição para a internet, sem nenhum aviso. Agora o script recusa esses modelos na escolha e, por garantia, de novo antes de cada pedido. A brecha existia desde a 0.3.0, e só acontecia se alguém escolhesse um modelo de nuvem de propósito.
+
 ## [0.8.0] - 2026-12-18
 
 ### Novidades
