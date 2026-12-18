@@ -3,6 +3,13 @@
 Todas as mudanças relevantes deste projeto ficam registradas aqui, no formato de release notes.
 As versões seguem o [Semantic Versioning](https://semver.org/lang/pt-BR/): MAJOR.MINOR.PATCH.
 
+## [0.7.0] - 2026-12-18
+
+### Mudanças
+- **Novo nome: transcritor-videos-podcasts-web.** O projeto já não é só do YouTube. Os links antigos do GitHub continuam funcionando, por redirecionamento.
+- **O script agora se chama `transcrever.py`.** O comando do dia a dia passa a ser `python transcrever.py "LINK"`. O nome antigo (`transcrever_youtube.py`) ainda funciona, com um aviso, até a versão 1.0.0.
+- A pasta de resultados continua sendo `youtube-transcripts`, dentro da pasta do projeto.
+
 ## [0.6.0] - 2026-12-18
 
 ### Melhorias

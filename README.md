@@ -1,8 +1,10 @@
-# Transcritor YouTube
+# Transcritor de vídeos e podcasts
 
-[![Testes](https://github.com/poliveiram/transcritor-youtube/actions/workflows/testes.yml/badge.svg)](https://github.com/poliveiram/transcritor-youtube/actions/workflows/testes.yml)
+[![Testes](https://github.com/poliveiram/transcritor-videos-podcasts-web/actions/workflows/testes.yml/badge.svg)](https://github.com/poliveiram/transcritor-videos-podcasts-web/actions/workflows/testes.yml)
 
-Extrai a transcrição (o texto falado) de vídeos do YouTube a partir dos links. Funciona com um vídeo, vários vídeos ou playlists inteiras.
+Extrai a transcrição (o texto falado) de vídeos do YouTube e de episódios do Apple Podcasts a partir dos links. Funciona com um vídeo, vários vídeos, playlists inteiras ou episódios de podcast.
+
+> **Novo nome (v0.7.0):** o projeto se chamava `transcritor-youtube`, e o script, `transcrever_youtube.py`. Os links antigos do GitHub continuam funcionando. Se você instalou antes, a sua pasta pode continuar com o nome antigo; use `python transcrever.py` (o nome antigo ainda funciona, com um aviso, até a versão 1.0.0).
 
 Tudo roda **no seu computador**: é gratuito e não depende de nenhum serviço pago.
 
@@ -94,7 +96,7 @@ Atalhos: `--resumo` responde "sim" sem perguntar; `--sem-resumo` desliga sem per
 
 ### Onde ficam os resultados
 
-Os resultados ficam na pasta `youtube-transcripts`, **dentro da pasta do projeto** (por exemplo, `C:\Users\SEU-USUARIO\transcritor-youtube\youtube-transcripts`). Ela é criada automaticamente na primeira vez. Assim, tudo o que é da aplicação fica num lugar só. Para guardar em outro lugar (por exemplo, no seu cofre do Obsidian), use `--saida`.
+Os resultados ficam na pasta `youtube-transcripts`, **dentro da pasta do projeto** (por exemplo, `C:\Users\SEU-USUARIO\transcritor-videos-podcasts-web\youtube-transcripts`). Ela é criada automaticamente na primeira vez. Assim, tudo o que é da aplicação fica num lugar só. Para guardar em outro lugar (por exemplo, no seu cofre do Obsidian), use `--saida`.
 
 **Essa pasta nunca vai para o GitHub**, por duas barreiras independentes: ela está no `.gitignore` do projeto, e o script põe dentro dela um `.gitignore` próprio, que ignora tudo. Para conferir, rode `git status`: nenhuma transcrição deve aparecer na lista.
 
@@ -197,8 +199,8 @@ Para apagar um modelo: `ollama rm NOME`. O Aya Expanse tem licença **não comer
 
 ```
 cd $HOME
-git clone https://github.com/poliveiram/transcritor-youtube.git
-cd transcritor-youtube
+git clone https://github.com/poliveiram/transcritor-videos-podcasts-web.git
+cd transcritor-videos-podcasts-web
 py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
@@ -215,26 +217,26 @@ Para confirmar que deu certo, o começo da linha do terminal deve mostrar `(.ven
 Sempre que abrir um Terminal novo:
 
 ```
-cd $HOME\transcritor-youtube
+cd $HOME\transcritor-videos-podcasts-web
 .\.venv\Scripts\Activate.ps1
 ```
 
 Depois, rode o script com os links **entre aspas**:
 
 ```
-python transcrever_youtube.py "https://www.youtube.com/watch?v=XXXXXXXXXXX"
+python transcrever.py "https://www.youtube.com/watch?v=XXXXXXXXXXX"
 ```
 
 Vários vídeos e playlists de uma vez, separados por espaço:
 
 ```
-python transcrever_youtube.py "LINK_DO_VIDEO_1" "LINK_DO_VIDEO_2" "https://www.youtube.com/playlist?list=XXXX"
+python transcrever.py "LINK_DO_VIDEO_1" "LINK_DO_VIDEO_2" "https://www.youtube.com/playlist?list=XXXX"
 ```
 
 Ou um arquivo com um link por linha (linhas começando com `#` são ignoradas):
 
 ```
-python transcrever_youtube.py --arquivo "C:\Users\SEU-USUARIO\Downloads\links.txt"
+python transcrever.py --arquivo "C:\Users\SEU-USUARIO\Downloads\links.txt"
 ```
 
 > **Links aceitos:** do YouTube (`youtube.com`, `youtu.be`, `m.youtube.com` e `music.youtube.com`) e **episódios do Apple Podcasts** (`podcasts.apple.com`, com `?i=` no fim). Links de outros sites são recusados, por segurança: veja a seção [Segurança](#segurança).
@@ -246,7 +248,7 @@ python transcrever_youtube.py --arquivo "C:\Users\SEU-USUARIO\Downloads\links.tx
 No site [podcasts.apple.com](https://podcasts.apple.com), abra o episódio, clique em **⋯ → Copiar link** e use o link como qualquer outro:
 
 ```
-python transcrever_youtube.py "https://podcasts.apple.com/br/podcast/nome-do-episodio/id1146613549?i=1000799311664"
+python transcrever.py "https://podcasts.apple.com/br/podcast/nome-do-episodio/id1146613549?i=1000799311664"
 ```
 
 - O link precisa ter o `?i=` no fim: é o código do episódio. O link do podcast inteiro (sem `?i=`) ainda não é aceito; séries inteiras vêm numa próxima versão.

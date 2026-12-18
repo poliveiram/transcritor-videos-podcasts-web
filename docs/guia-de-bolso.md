@@ -1,14 +1,16 @@
-# Guia de bolso: transcritor-youtube
+# Guia de bolso: transcritor de vídeos e podcasts
 
 Consulta rápida para usar o transcritor no dia a dia. Para os detalhes, veja o [README](../README.md).
-Vale para a versão **v0.6.0**. Computador: Windows, Terminal (PowerShell).
+Vale para a versão **v0.7.0**.
+
+> **Pasta do projeto:** nos comandos abaixo, ela aparece como `transcritor-videos-podcasts-web`. Se você instalou antes da v0.7.0, a pasta pode se chamar `transcritor-youtube`: troque o nome no `cd`. Computador: Windows, Terminal (PowerShell).
 
 ---
 
 ## 1. Abrir o transcritor (sempre que abrir um Terminal novo)
 
 ```
-cd $HOME\transcritor-youtube
+cd $HOME\transcritor-videos-podcasts-web
 .\.venv\Scripts\Activate.ps1
 ```
 
@@ -24,9 +26,9 @@ Os links vão sempre **entre aspas**.
 
 | Quero... | Comando |
 |---|---|
-| Um vídeo | `python transcrever_youtube.py "LINK"` |
-| Vários vídeos ou playlists | `python transcrever_youtube.py "LINK1" "LINK2" "LINK_DA_PLAYLIST"` |
-| Uma lista de links num arquivo (um por linha) | `python transcrever_youtube.py --arquivo "C:\caminho\links.txt"` |
+| Um vídeo | `python transcrever.py "LINK"` |
+| Vários vídeos ou playlists | `python transcrever.py "LINK1" "LINK2" "LINK_DA_PLAYLIST"` |
+| Uma lista de links num arquivo (um por linha) | `python transcrever.py --arquivo "C:\caminho\links.txt"` |
 | Legenda em inglês | acrescente `--idioma en` |
 | Sem resumo e sem pergunta | acrescente `--sem-resumo` |
 | Resumo sem a pergunta "quer resumo?" | acrescente `--resumo` |
@@ -38,7 +40,7 @@ Os links vão sempre **entre aspas**.
 Exemplo combinado:
 
 ```
-python transcrever_youtube.py "LINK" --idioma en --sem-resumo
+python transcrever.py "LINK" --idioma en --sem-resumo
 ```
 
 > **Playlist ou vídeo?** Um link `youtube.com/playlist?list=...` traz a playlist inteira. Um link `watch?v=...&list=...` traz **só aquele vídeo**.
@@ -67,7 +69,7 @@ python transcrever_youtube.py "LINK" --idioma en --sem-resumo
 
 ## 4. Onde ficam os resultados
 
-`C:\Users\SEU-USUARIO\transcritor-youtube\youtube-transcripts`
+`C:\Users\SEU-USUARIO\transcritor-videos-podcasts-web\youtube-transcripts`
 
 - Nome do arquivo: `Título do vídeo [CÓDIGO].md`
 - O `.md` e o `.txt` trazem as informações do vídeo, o resumo da IA (se pedido) e o texto em parágrafos com a marcação de tempo. No `.md`, a marcação é clicável e abre o vídeo naquele ponto.
@@ -101,7 +103,7 @@ python transcrever_youtube.py "LINK" --idioma en --sem-resumo
 **Pegar a versão mais nova do transcritor.** Só traz as mudanças publicadas no GitHub:
 
 ```
-cd $HOME\transcritor-youtube
+cd $HOME\transcritor-videos-podcasts-web
 git switch main
 git pull
 ```
@@ -135,7 +137,7 @@ O primeiro lista os modelos, o segundo baixa um modelo e o terceiro apaga um mod
 ## 7. Cola de uma linha
 
 ```
-cd $HOME\transcritor-youtube; .\.venv\Scripts\Activate.ps1; python transcrever_youtube.py "LINK"
+cd $HOME\transcritor-videos-podcasts-web; .\.venv\Scripts\Activate.ps1; python transcrever.py "LINK"
 ```
 
 Depois, é só apertar **Enter** em tudo: markdown, com resumo do Qwen3 4B, completo. Escolha `1` (legenda) e `s` (começar).
