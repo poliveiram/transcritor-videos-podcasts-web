@@ -332,7 +332,7 @@ O título e as legendas são escritos por **desconhecidos** (os donos dos canais
 - **yt-dlp e youtube-transcript-api** têm só uma **versão mínima**, porque precisam acompanhar as mudanças do YouTube. É um risco aceito e registrado: uma atualização manual (`pip install -U`) pode trazer uma versão que ainda não passou pelos testes.
 - O **Dependabot** confere toda semana se há versões novas das bibliotecas (e, uma vez por mês, das ações da CI) e abre um pull request para cada uma. Os testes rodam nesse pull request antes do merge. Alertas de segurança chegam a qualquer momento.
 - Só **links do YouTube** são aceitos, e o script não usa a sua conta do YouTube nem cookies.
-- O **resumo com IA** usa o Ollama só no endereço do seu próprio computador (`localhost`). Não mude a configuração do Ollama para aceitar conexões de outros computadores: qualquer pessoa na mesma rede poderia usar a sua IA.
+- O **resumo com IA** usa o Ollama só no endereço do seu próprio computador (`localhost`). Não mude a configuração do Ollama para aceitar conexões de outros computadores: qualquer pessoa na mesma rede poderia usar a sua IA. Modelos "de nuvem" do Ollama (os terminados em `:cloud` ou `-cloud`) são **recusados**: eles mandariam a transcrição para os servidores do Ollama.
 - Para relatar uma falha de segurança, veja o [SECURITY.md](SECURITY.md). As ameaças consideradas e os controles estão em [docs/seguranca/modelo-de-ameacas.md](docs/seguranca/modelo-de-ameacas.md).
 
 ## Testes automáticos

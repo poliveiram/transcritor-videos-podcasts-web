@@ -1,7 +1,7 @@
 # Guia de bolso: transcritor de vídeos e podcasts
 
 Consulta rápida para usar o transcritor no dia a dia. Para os detalhes, veja o [README](../README.md).
-Vale para a versão **v0.8.0**.
+Vale para a versão **v0.8.1**.
 
 > **Pasta do projeto:** nos comandos abaixo, ela aparece como `transcritor-videos-podcasts-web`. Se você instalou antes da v0.7.0, a pasta pode se chamar `transcritor-youtube`: troque o nome no `cd`. Computador: Windows, Terminal (PowerShell).
 
