@@ -1,7 +1,7 @@
 # Guia de bolso: transcritor-youtube
 
 Consulta rápida para usar o transcritor no dia a dia. Para os detalhes, veja o [README](../README.md).
-Vale para a versão **v0.5.0**. Computador: Windows, Terminal (PowerShell).
+Vale para a versão **v0.6.0**. Computador: Windows, Terminal (PowerShell).
 
 ---
 
@@ -91,6 +91,7 @@ python transcrever_youtube.py "LINK" --idioma en --sem-resumo
 | `do Apple Podcasts, por enquanto só links de episódio` | O link é do podcast inteiro: abra o episódio e use **⋯ → Copiar link**. |
 | `vídeo com restrição de idade` ou `privado` | Não há o que fazer: o script não usa a sua conta do YouTube. |
 | A linha não mostra `(.venv)` | Rode de novo o passo 1. |
+| A rodada demorou muito mais que o estimado | Deixe o notebook na tomada e com a tampa aberta. O script impede o repouso, mas fechar a tampa ainda põe o notebook para dormir. |
 | O resumo demora demais | Use o Qwen3 4B, ou o modo **rápido** (`r`) nos vídeos longos. |
 
 ---

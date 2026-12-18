@@ -3,6 +3,12 @@
 Todas as mudanças relevantes deste projeto ficam registradas aqui, no formato de release notes.
 As versões seguem o [Semantic Versioning](https://semver.org/lang/pt-BR/): MAJOR.MINOR.PATCH.
 
+## [0.6.0] - 2026-12-18
+
+### Melhorias
+- **O Whisper acerta mais nomes próprios.** Antes de transcrever, ele recebe uma dica de vocabulário com o nome do canal ou do podcast, o título e o começo da descrição. No teste com o Naruhodo, por exemplo, o nome do podcast saía como "Naro Rodol". Links, e-mails, hashtags e emojis ficam de fora da dica.
+- **O computador não entra mais em repouso no meio da rodada.** Enquanto o Whisper e a IA trabalham, o script pede ao Windows para ficar acordado (a tela ainda pode apagar). No fim, mesmo se der erro ou com Ctrl+C, tudo volta ao normal. Antes, um episódio de 51 minutos levou 3 h 26 min porque o notebook adormeceu. Fechar a tampa ainda põe o notebook para dormir.
+
 ## [0.5.0] - 2026-12-18
 
 ### Novidades

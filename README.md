@@ -35,7 +35,7 @@ Tudo roda **no seu computador**: é gratuito e não depende de nenhum serviço p
    2 vídeo(s) têm legenda. O que fazer?
      [1] usar as legendas do YouTube   [2] transcrever com o Whisper   [3] escolher vídeo a vídeo:
    ```
-5. Os vídeos **sem legenda** e os que você mandou para o Whisper são transcritos pelo [Whisper](https://github.com/openai/whisper), o modelo de reconhecimento de fala da OpenAI. O Whisper baixa só o áudio, transcreve no seu computador (detectando o idioma sozinho) e apaga o áudio no fim.
+5. Os vídeos **sem legenda** e os que você mandou para o Whisper são transcritos pelo [Whisper](https://github.com/openai/whisper), o modelo de reconhecimento de fala da OpenAI. O Whisper baixa só o áudio, transcreve no seu computador (detectando o idioma sozinho) e apaga o áudio no fim. Antes de ouvir, ele recebe uma **dica de vocabulário**: o nome do canal ou do podcast, o título e o começo da descrição. Isso ajuda a acertar nomes próprios (como o nome do podcast e dos apresentadores). Links, e-mails, hashtags e emojis ficam de fora da dica. Enquanto o Whisper e a IA trabalham, o script também impede o Windows de entrar em repouso (a tela ainda pode apagar; fechar a tampa ainda põe o notebook para dormir).
 6. **Antes de começar o trabalho pesado**, o script mostra o **plano da rodada**, com o tempo estimado de cada parte e o total, e pede um "sim" uma vez só:
 
    ```
