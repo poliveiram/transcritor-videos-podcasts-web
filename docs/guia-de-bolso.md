@@ -1,7 +1,7 @@
 # Guia de bolso: transcritor de vídeos e podcasts
 
 Consulta rápida para usar o transcritor no dia a dia. Para os detalhes, veja o [README](../README.md).
-Vale para a versão **v0.7.0**.
+Vale para a versão **v0.8.0**.
 
 > **Pasta do projeto:** nos comandos abaixo, ela aparece como `transcritor-videos-podcasts-web`. Se você instalou antes da v0.7.0, a pasta pode se chamar `transcritor-youtube`: troque o nome no `cd`. Computador: Windows, Terminal (PowerShell).
 
@@ -47,6 +47,8 @@ python transcrever.py "LINK" --idioma en --sem-resumo
 
 > **Podcast do Apple Podcasts:** no site podcasts.apple.com, abra o episódio, use **⋯ → Copiar link** e passe o link normalmente. Ele precisa ter `?i=` no fim (é o episódio). O episódio vai direto para o Whisper, porque podcast não tem legenda.
 
+> **SoundCloud:** funciona com o link de um episódio, de um set (`/sets/...`) ou do perfil inteiro. Em set e perfil, o script pergunta quantos episódios: Enter = só o mais recente (no set, o primeiro), `todos` = todos. Também vai direto para o Whisper.
+
 ---
 
 ## 3. As perguntas que o script faz (e o que o Enter escolhe)
@@ -89,7 +91,7 @@ python transcrever.py "LINK" --idioma en --sem-resumo
 | Erros em links ou legendas que antes funcionavam | Atualize as bibliotecas do YouTube (seção 6). O próprio script mostra essa dica no fim. |
 | `o Ollama não está aberto` | Abra o Ollama pelo menu Iniciar e rode de novo, ou siga sem resumo. |
 | `O termo 'ollama' não é reconhecido` | Feche e abra o Terminal. |
-| `só links do YouTube ou de episódios do Apple Podcasts são aceitos` | Abra o link no navegador e copie o endereço da barra (links encurtados, como bit.ly, são recusados). |
+| `só links do YouTube, de episódios do Apple Podcasts ou do SoundCloud são aceitos` | Abra o link no navegador e copie o endereço da barra (links encurtados, como bit.ly ou on.soundcloud.com, são recusados). |
 | `do Apple Podcasts, por enquanto só links de episódio` | O link é do podcast inteiro: abra o episódio e use **⋯ → Copiar link**. |
 | `vídeo com restrição de idade` ou `privado` | Não há o que fazer: o script não usa a sua conta do YouTube. |
 | A linha não mostra `(.venv)` | Rode de novo o passo 1. |
