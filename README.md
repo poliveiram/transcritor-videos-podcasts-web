@@ -2,7 +2,7 @@
 
 [![Testes](https://github.com/poliveiram/transcritor-videos-podcasts-web/actions/workflows/testes.yml/badge.svg)](https://github.com/poliveiram/transcritor-videos-podcasts-web/actions/workflows/testes.yml)
 
-Extrai a transcrição (o texto falado) de vídeos do YouTube e de episódios do Apple Podcasts a partir dos links. Funciona com um vídeo, vários vídeos, playlists inteiras ou episódios de podcast.
+Extrai a transcrição (o texto falado) de vídeos do YouTube e de podcasts do Apple Podcasts e do SoundCloud a partir dos links. Funciona com um vídeo, vários vídeos, playlists inteiras, episódios de podcast ou séries inteiras do SoundCloud.
 
 > **Novo nome (v0.7.0):** o projeto se chamava `transcritor-youtube`, e o script, `transcrever_youtube.py`. Os links antigos do GitHub continuam funcionando. Se você instalou antes, a sua pasta pode continuar com o nome antigo; use `python transcrever.py` (o nome antigo ainda funciona, com um aviso, até a versão 1.0.0).
 
@@ -239,7 +239,7 @@ Ou um arquivo com um link por linha (linhas começando com `#` são ignoradas):
 python transcrever.py --arquivo "C:\Users\SEU-USUARIO\Downloads\links.txt"
 ```
 
-> **Links aceitos:** do YouTube (`youtube.com`, `youtu.be`, `m.youtube.com` e `music.youtube.com`) e **episódios do Apple Podcasts** (`podcasts.apple.com`, com `?i=` no fim). Links de outros sites são recusados, por segurança: veja a seção [Segurança](#segurança).
+> **Links aceitos:** do YouTube (`youtube.com`, `youtu.be`, `m.youtube.com` e `music.youtube.com`) **episódios do Apple Podcasts** (`podcasts.apple.com`, com `?i=` no fim) e **SoundCloud** (`soundcloud.com`: episódio, set ou perfil). Links de outros sites são recusados, por segurança: veja a seção [Segurança](#segurança).
 
 > **Playlist ou vídeo?** Um link de playlist (`youtube.com/playlist?list=...`) traz todos os vídeos dela. Um link de vídeo aberto dentro de uma playlist (`watch?v=...&list=...`) traz **só aquele vídeo**.
 
@@ -257,7 +257,24 @@ python transcrever.py "https://podcasts.apple.com/br/podcast/nome-do-episodio/id
 - No `.md`, as marcações de tempo aparecem em negrito, sem link: o Apple Podcasts não tem link para um ponto do episódio.
 - O áudio fica no servidor de quem publica o podcast. Antes de baixar, o script confere que esse servidor está na internet, e não no seu computador ou na sua rede local (veja [Segurança](#segurança)).
 
-Opções extras:
+### Podcasts do SoundCloud (episódio, set ou perfil)
+
+No [soundcloud.com](https://soundcloud.com), copie o endereço da barra do navegador (ou use **Share → Copy link**). Três tipos de link funcionam:
+
+| Link | Exemplo | O que acontece |
+|---|---|---|
+| Episódio (faixa) | `soundcloud.com/naruhodopodcast/naruhodo-234-...` | Transcreve aquele episódio |
+| Set (playlist) | `soundcloud.com/naruhodopodcast/sets/nome-do-set` | Pergunta quantos episódios, dos primeiros do set |
+| Perfil | `soundcloud.com/naruhodopodcast` | Pergunta quantos episódios, dos mais recentes |
+
+Em sets e perfis, o script mostra quantos episódios encontrou e pergunta quantos transcrever (Enter = 1; `todos` = todos). Como no Apple Podcasts, os episódios vão direto para o Whisper, o plano mostra o tempo estimado antes de começar e o arquivo termina com `[sc` + o código da faixa`]`.
+
+- No perfil, só os episódios entram: playlists (sets) que aparecem no meio do perfil são ignoradas.
+- O script não usa a sua conta do SoundCloud. Sem login, ele pega a versão de streaming, a mesma que toca no site (o arquivo original fica reservado a quem tem login): para transcrever, a qualidade sobra.
+- Faixas exclusivas de assinantes (SoundCloud Go+) podem vir só como prévia ou nem aparecer.
+- Links curtos do app (`on.soundcloud.com/...`) são recusados, como outros encurtadores: abra o link no navegador e copie o endereço completo da barra.
+
+### Opções extras
 
 | Opção | Para que serve | Exemplo |
 |---|---|---|
@@ -287,7 +304,7 @@ Na primeira vez que o Whisper for usado, o modelo é baixado da internet (o `sma
   ```
 
   Rode com o `.venv` ligado. Dá para desfazer: é só instalar a versão anterior.
-- **"só links do YouTube ou de episódios do Apple Podcasts são aceitos"**: o link é de outro site, ou foi encurtado por outro serviço (como bit.ly). Abra o link no navegador e copie o endereço que aparece na barra.
+- **"só links do YouTube, de episódios do Apple Podcasts ou do SoundCloud são aceitos"**: o link é de outro site, ou foi encurtado (como bit.ly ou on.soundcloud.com, que o app do celular gera). Abra o link no navegador e copie o endereço que aparece na barra.
 - **"do Apple Podcasts, por enquanto só links de episódio"**: o link é do podcast inteiro. Abra o episódio que você quer e use **⋯ → Copiar link**.
 - **"o endereço do áudio não é um servidor público da internet; download recusado"**: o podcast aponta o áudio para um endereço do seu computador ou da rede local. É raro, e pode ser um feed adulterado: o script se recusa a baixar.
 - **"o Ollama não está aberto neste computador"**: abra o Ollama pelo menu Iniciar e rode de novo, ou responda `s` para continuar sem resumo.

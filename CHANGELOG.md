@@ -3,6 +3,13 @@
 Todas as mudanças relevantes deste projeto ficam registradas aqui, no formato de release notes.
 As versões seguem o [Semantic Versioning](https://semver.org/lang/pt-BR/): MAJOR.MINOR.PATCH.
 
+## [0.8.0] - 2026-12-18
+
+### Novidades
+- **SoundCloud.** Funciona com o link de um episódio, de um set (playlist) ou do perfil inteiro de um podcast. Em sets e perfis, o script mostra quantos episódios encontrou e pergunta quantos transcrever: Enter = só o mais recente (no set, o primeiro), `todos` = todos. Playlists que aparecem no meio de um perfil são ignoradas.
+- O nome do arquivo termina com `[sc` + o código da faixa`]`, e os episódios já transcritos são pulados.
+- Sem login: o script usa a versão de streaming do SoundCloud, a mesma que toca no site, e não acessa a sua conta.
+
 ## [0.7.0] - 2026-12-18
 
 ### Mudanças

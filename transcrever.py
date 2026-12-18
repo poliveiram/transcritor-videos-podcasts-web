@@ -77,6 +77,17 @@ DOMINIOS_YOUTUBE = {"youtube.com", "www.youtube.com", "m.youtube.com", "music.yo
 # Episódios do Apple Podcasts: só o site da Apple, e só links de episódio (com ?i=, o código do episódio).
 DOMINIOS_APPLE_PODCASTS = {"podcasts.apple.com"}
 PADRAO_EPISODIO_APPLE = re.compile(r"(?:^|&)i=(\d{6,20})(?:&|$)")
+# SoundCloud: faixa (um episódio), set (playlist) ou perfil (todas as faixas de alguém). Só o site principal:
+# links curtos (on.soundcloud.com) são recusados, como os encurtadores, porque o destino real não aparece no link.
+DOMINIOS_SOUNDCLOUD = {"soundcloud.com", "www.soundcloud.com", "m.soundcloud.com"}
+# Primeiras partes do endereço que são páginas do próprio SoundCloud, e não perfis.
+PAGINAS_DO_SOUNDCLOUD = {
+    "discover", "search", "stream", "you", "charts", "upload", "settings", "messages", "notifications", "pages",
+    "terms-of-use", "pro", "mobile", "jobs", "imprint", "people", "tags", "feed", "signin", "logout", "go",
+}
+# Segundas partes que são abas do perfil, e não faixas.
+ABAS_DO_PERFIL = {"likes", "reposts", "albums", "popular-tracks", "followers", "following", "comments", "spotlight"}
+PADRAO_PARTE_SOUNDCLOUD = re.compile(r"[A-Za-z0-9_-]{1,100}")
 # Teto do áudio de um episódio, para um link estranho não encher o disco (um episódio de 3 h em MP3 tem ~250 MB).
 TAMANHO_MAXIMO_AUDIO = 600 * 1024 * 1024
 
@@ -158,8 +169,9 @@ VELOCIDADE_INICIAL = {"tiny": 0.2, "base": 0.3, "small": 0.5, "medium": 1.0, "tu
 # Reconhece o ID do vídeo (11 caracteres) nos formatos de link mais comuns do YouTube.
 PADRAO_ID = re.compile(r"(?:v=|youtu\.be/|shorts/|embed/|live/)([A-Za-z0-9_-]{11})")
 # Os arquivos de resultado terminam com [ID], ex.: "Minha palestra [dQw4w9WgXcQ].txt".
-# Episódios do Apple Podcasts usam "ap" + o código do episódio, ex.: "Naruhodo #478 [ap1000799311664].md".
-PADRAO_ID_NO_ARQUIVO = re.compile(r"\[([A-Za-z0-9_-]{11}|ap\d{6,20})\]$")
+# Episódios do Apple Podcasts usam "ap" + o código do episódio, ex.: "Naruhodo #478 [ap1000799311664].md",
+# e os do SoundCloud, "sc" + o código da faixa, ex.: "Naruhodo #234 [sc823456789].md".
+PADRAO_ID_NO_ARQUIVO = re.compile(r"\[([A-Za-z0-9_-]{11}|ap\d{6,20}|sc\d{1,20})\]$")
 
 
 @dataclass
@@ -171,7 +183,7 @@ class Video:
     publicado_em: str | None = None  # AAAAMMDD, como o YouTube informa
     descricao: str | None = None  # texto do canal; em playlists costuma vir vazio
     caracteres: int | None = None  # tamanho real da transcrição, quando a legenda já foi baixada
-    origem: str = "youtube"  # "youtube" ou "apple" (episódio do Apple Podcasts)
+    origem: str = "youtube"  # "youtube", "apple" (episódio do Apple Podcasts) ou "soundcloud"
     pagina: str | None = None  # link da página do episódio (podcasts)
 
     @property
@@ -488,7 +500,8 @@ def link_do_youtube(link: str) -> str | None:
 def link_aceito(link: str) -> tuple[str, str] | None:
     """
     Devolve (origem, link pronto) para os links aceitos, ou None.
-    Origens: "youtube" (vídeos e playlists) e "apple" (episódio do Apple Podcasts, com ?i=).
+    Origens: "youtube" (vídeos e playlists), "apple" (episódio do Apple Podcasts, com ?i=) e "soundcloud"
+    (faixa, set ou perfil).
     Confere o endereço de verdade, como link_do_youtube.
     """
     do_youtube = link_do_youtube(link)
@@ -504,6 +517,36 @@ def link_aceito(link: str) -> tuple[str, str] | None:
         return None
     if endereco.scheme == "https" and dominio in DOMINIOS_APPLE_PODCASTS and PADRAO_EPISODIO_APPLE.search(endereco.query):
         return "apple", link
+    if endereco.scheme == "https" and dominio in DOMINIOS_SOUNDCLOUD:
+        tipo_e_link = link_do_soundcloud(endereco.path)
+        if tipo_e_link:
+            return "soundcloud", tipo_e_link[1]
+    return None
+
+
+def link_do_soundcloud(caminho: str) -> tuple[str, str] | None:
+    """
+    Classifica o caminho de um link do SoundCloud e devolve (tipo, link limpo), ou None.
+    Tipos: "faixa" (/perfil/faixa, ou /perfil/faixa/s-código para faixas compartilhadas em privado),
+    "set" (/perfil/sets/nome) e "perfil" (/perfil ou /perfil/tracks; vira /perfil/tracks, só as faixas).
+    """
+    partes = [parte for parte in caminho.split("/") if parte]
+    if not partes or not all(PADRAO_PARTE_SOUNDCLOUD.fullmatch(parte) for parte in partes):
+        return None
+    perfil = partes[0]
+    if perfil.lower() in PAGINAS_DO_SOUNDCLOUD:
+        return None
+    base = f"https://soundcloud.com/{perfil}"
+    if len(partes) == 1 or (len(partes) == 2 and partes[1] == "tracks"):
+        return "perfil", f"{base}/tracks"
+    if len(partes) == 3 and partes[1] == "sets":
+        return "set", f"{base}/sets/{partes[2]}"
+    if partes[1] in ("sets", "tracks") or partes[1].lower() in ABAS_DO_PERFIL:
+        return None
+    if len(partes) == 2:
+        return "faixa", f"{base}/{partes[1]}"
+    if len(partes) == 3 and partes[2].startswith("s-"):
+        return "faixa", f"{base}/{partes[1]}/{partes[2]}"
     return None
 
 
@@ -1162,6 +1205,98 @@ def expandir_link(link: str) -> list[Video]:
     return [video_do_yt_dlp(info)]
 
 
+def perguntar_quantidade(total: int, tipo: str, entrada=input) -> int:
+    """Pergunta quantos episódios de um perfil ou set transcrever. Enter = 1 (o primeiro da lista)."""
+    primeiros = "mais recentes" if tipo == "perfil" else "primeiros do set"
+    while True:
+        resposta = entrada(
+            f"  Quantos episódios transcrever, dos {primeiros}? (número, 'todos' = {total}; Enter = 1): "
+        ).strip().lower()
+        if resposta == "":
+            return 1
+        if resposta in ("todos", "t"):
+            return total
+        if resposta.isdigit() and int(resposta) > 0:
+            return min(int(resposta), total)
+        print("  Digite um número a partir de 1, ou 'todos'.")
+
+
+def video_do_soundcloud(info: dict) -> Video:
+    codigo = str(info.get("id") or "")
+    if not re.fullmatch(r"\d{1,20}", codigo):
+        raise RuntimeError("não encontrei o código da faixa")
+    pagina = info.get("webpage_url") or ""
+    aceito = link_aceito(pagina) if pagina else None
+    return Video(
+        id=f"sc{codigo}",
+        titulo=info.get("title") or f"sc{codigo}",
+        duracao=info.get("duration"),
+        canal=info.get("uploader"),
+        publicado_em=info.get("upload_date"),
+        descricao=info.get("description"),
+        origem="soundcloud",
+        pagina=aceito[1] if aceito and aceito[0] == "soundcloud" else None,
+    )
+
+
+def faixa_da_lista_do_soundcloud(endereco: str) -> str | None:
+    """
+    Endereço de uma faixa listada num set ou perfil, ou None se não for faixa (ex.: um set dentro do perfil).
+    Em sets longos, o SoundCloud às vezes lista as faixas pelo endereço interno (api-v2.soundcloud.com/tracks/123).
+    """
+    aceito = link_aceito(endereco) if endereco else None
+    if aceito and aceito[0] == "soundcloud":
+        tipo = link_do_soundcloud(urlparse(aceito[1]).path)
+        return aceito[1] if tipo and tipo[0] == "faixa" else None
+    try:
+        partes = urlparse(endereco)
+    except ValueError:
+        return None
+    if (
+        partes.scheme == "https"
+        and (partes.hostname or "").lower() in ("api.soundcloud.com", "api-v2.soundcloud.com")
+        and re.fullmatch(r"/tracks/\d{1,20}", partes.path)
+    ):
+        return f"https://{partes.hostname.lower()}{partes.path}"
+    return None
+
+
+def expandir_soundcloud(link: str, entrada=input) -> list[Video]:
+    """
+    Lê uma faixa, um set ou um perfil do SoundCloud com o yt-dlp. Em sets e perfis, lista as faixas sem abrir
+    cada uma, pergunta quantas transcrever e só então lê os detalhes das escolhidas.
+    """
+    import yt_dlp
+
+    tipo, link = link_do_soundcloud(urlparse(link).path) or ("faixa", link)
+    opcoes = {"quiet": True, "no_warnings": True, "skip_download": True}
+    if tipo == "faixa":
+        with yt_dlp.YoutubeDL({**opcoes, "noplaylist": True}) as ydl:
+            return [video_do_soundcloud(ydl.extract_info(link, download=False))]
+
+    with yt_dlp.YoutubeDL({**opcoes, "extract_flat": "in_playlist"}) as ydl:
+        lista = ydl.extract_info(link, download=False)
+    faixas = []
+    for item in lista.get("entries") or []:
+        endereco = faixa_da_lista_do_soundcloud((item or {}).get("url") or (item or {}).get("webpage_url") or "")
+        if endereco:
+            faixas.append(endereco)
+    if not faixas:
+        print("  Nenhum episódio encontrado neste link.")
+        return []
+    nome = "Perfil" if tipo == "perfil" else "Set"
+    print(f"  {nome} com {len(faixas)} episódio(s).")
+    quantos = perguntar_quantidade(len(faixas), tipo, entrada)
+    videos = []
+    with yt_dlp.YoutubeDL({**opcoes, "noplaylist": True}) as ydl:
+        for endereco in faixas[:quantos]:
+            try:
+                videos.append(video_do_soundcloud(ydl.extract_info(endereco, download=False)))
+            except Exception as erro:
+                print(f"  ERRO: não consegui ler {endereco} ({erro})")
+    return videos
+
+
 def expandir_episodio_apple(link: str) -> list[Video]:
     """Lê um episódio do Apple Podcasts com o yt-dlp (título, podcast, duração, data e descrição)."""
     import yt_dlp
@@ -1235,18 +1370,24 @@ def coletar_videos(links: list[str], resultado: Resultado) -> list[Video]:
                 print("        No site da Apple, abra o episódio e use \"Copiar link\".")
                 resultado.falhas.append((link, "link do podcast inteiro (ainda não aceito)"))
             else:
-                print("  ERRO: só links do YouTube ou de episódios do Apple Podcasts são aceitos.")
-                resultado.falhas.append((link, "não é um link do YouTube nem do Apple Podcasts"))
+                print("  ERRO: só links do YouTube, de episódios do Apple Podcasts ou do SoundCloud são aceitos.")
+                print("        Links curtos (como on.soundcloud.com ou bit.ly): abra no navegador e copie o endereço da barra.")
+                resultado.falhas.append((link, "não é um link do YouTube, do Apple Podcasts nem do SoundCloud"))
             continue
         origem, link = aceito
         try:
-            encontrados = expandir_episodio_apple(link) if origem == "apple" else expandir_link(link)
+            if origem == "apple":
+                encontrados = expandir_episodio_apple(link)
+            elif origem == "soundcloud":
+                encontrados = expandir_soundcloud(link)
+            else:
+                encontrados = expandir_link(link)
         except Exception as erro:
             print(f"  ERRO: não consegui ler este link ({erro})")
             resultado.falhas.append((link, "link não reconhecido ou indisponível"))
             resultado.sugerir_atualizacao = True
             continue
-        if len(encontrados) > 1:
+        if len(encontrados) > 1 and origem == "youtube":
             print(f"  Playlist com {len(encontrados)} vídeo(s).")
         for video in encontrados:
             videos.setdefault(video.id, video)
@@ -1873,8 +2014,8 @@ def mostrar_resumo_final(resultado: Resultado, pasta_saida: Path, inicio: float)
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Extrai a transcrição de vídeos do YouTube e de episódios do Apple Podcasts a partir dos links.")
-    parser.add_argument("links", nargs="*", help="Links de vídeos ou playlists do YouTube, ou de episódios do Apple Podcasts (use aspas)")
+    parser = argparse.ArgumentParser(description="Extrai a transcrição de vídeos do YouTube e de podcasts do Apple Podcasts e do SoundCloud a partir dos links.")
+    parser.add_argument("links", nargs="*", help="Links de vídeos ou playlists do YouTube, de episódios do Apple Podcasts ou do SoundCloud (use aspas)")
     parser.add_argument("--arquivo", help="Arquivo .txt com um link por linha")
     parser.add_argument("--idioma", default="pt", help="Idioma preferido da legenda (padrão: pt, português)")
     parser.add_argument("--saida", help=f"Pasta dos resultados (padrão: {PASTA_SAIDA_PADRAO})")

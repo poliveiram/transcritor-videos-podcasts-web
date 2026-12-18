@@ -266,7 +266,7 @@ def test_link_de_fora_do_youtube_vira_falha_sem_ser_aberto(monkeypatch):
     resultado = t.Resultado()
     t.coletar_videos(["https://outro-site.exemplo/video.mp4"], resultado)
     assert abertos == []
-    assert resultado.falhas == [("https://outro-site.exemplo/video.mp4", "não é um link do YouTube nem do Apple Podcasts")]
+    assert resultado.falhas == [("https://outro-site.exemplo/video.mp4", "não é um link do YouTube, do Apple Podcasts nem do SoundCloud")]
     assert resultado.sugerir_atualizacao is False
 
 
@@ -1023,3 +1023,116 @@ def test_manter_acordado_nao_faz_nada_fora_do_windows(monkeypatch):
     monkeypatch.setattr(t.sys, "platform", "linux")
     with t.manter_acordado() as ativo:
         assert ativo is False
+
+
+# ---------------------------------------------------------------------------
+# SoundCloud (faixas, sets e perfis)
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize(
+    "link, esperado",
+    [
+        ("https://soundcloud.com/naruhodopodcast/naruhodo-234", "https://soundcloud.com/naruhodopodcast/naruhodo-234"),
+        ("soundcloud.com/naruhodopodcast/naruhodo-234?utm_source=x", "https://soundcloud.com/naruhodopodcast/naruhodo-234"),
+        ("https://m.soundcloud.com/naruhodopodcast", "https://soundcloud.com/naruhodopodcast/tracks"),
+        ("https://soundcloud.com/naruhodopodcast/tracks", "https://soundcloud.com/naruhodopodcast/tracks"),
+        ("https://soundcloud.com/naruhodopodcast/sets/playlist-91", "https://soundcloud.com/naruhodopodcast/sets/playlist-91"),
+        ("https://soundcloud.com/perfil/faixa/s-AbC123", "https://soundcloud.com/perfil/faixa/s-AbC123"),
+    ],
+)
+def test_aceita_faixa_set_e_perfil_do_soundcloud(link, esperado):
+    assert t.link_aceito(link) == ("soundcloud", esperado)
+
+
+@pytest.mark.parametrize(
+    "link",
+    [
+        "https://soundcloud.com/discover",  # página do próprio site
+        "https://soundcloud.com/naruhodopodcast/likes",  # aba do perfil
+        "https://on.soundcloud.com/AbCdEf",  # link curto: destino escondido
+        "http://soundcloud.com/naruhodopodcast/naruhodo-234",  # sem HTTPS
+        "https://soundcloud.com.outro-site.exemplo/perfil/faixa",  # domínio parecido
+        "https://soundcloud.com/perfil/faixa/../../outro",
+    ],
+)
+def test_recusa_links_do_soundcloud_que_nao_sao_episodio(link):
+    assert t.link_aceito(link) is None
+
+
+def test_faixas_da_lista_do_soundcloud_ignoram_sets_e_aceitam_endereco_interno():
+    assert t.faixa_da_lista_do_soundcloud("https://soundcloud.com/p/naruhodo-234") == "https://soundcloud.com/p/naruhodo-234"
+    assert t.faixa_da_lista_do_soundcloud("https://soundcloud.com/p/sets/playlist-91") is None
+    assert t.faixa_da_lista_do_soundcloud("https://api-v2.soundcloud.com/tracks/823456789") == "https://api-v2.soundcloud.com/tracks/823456789"
+    assert t.faixa_da_lista_do_soundcloud("https://api-v2.soundcloud.com/users/123") is None
+    assert t.faixa_da_lista_do_soundcloud("https://outro-site.exemplo/tracks/1") is None
+
+
+@pytest.mark.parametrize("resposta, esperado", [("", 1), ("3", 3), ("todos", 5), ("99", 5)])
+def test_pergunta_quantos_episodios(resposta, esperado):
+    assert t.perguntar_quantidade(5, "perfil", entrada=lambda _: resposta) == esperado
+
+
+def test_pergunta_quantos_repete_quando_a_resposta_e_invalida():
+    respostas = iter(["abc", "0", "2"])
+    assert t.perguntar_quantidade(5, "set", entrada=lambda _: next(respostas)) == 2
+
+
+def _yt_dlp_falso_soundcloud(monkeypatch, lidos):
+    class YdlFalso:
+        def __init__(self, opcoes):
+            self.opcoes = opcoes
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *erro):
+            return False
+
+        def extract_info(self, link, download=False):
+            lidos.append(link)
+            if link.endswith("/tracks"):
+                return {
+                    "_type": "playlist",
+                    "entries": [
+                        {"url": "https://soundcloud.com/naruhodopodcast/naruhodo-234"},
+                        {"url": "https://soundcloud.com/naruhodopodcast/sets/playlist-91"},
+                        {"url": "https://soundcloud.com/naruhodopodcast/replay-123"},
+                    ],
+                }
+            numero = "234" if "234" in link else "123"
+            return {
+                "id": "1" + numero,
+                "title": f"Naruhodo #{numero}",
+                "uploader": "Naruhodo!",
+                "duration": 2159,
+                "upload_date": "20200518",
+                "webpage_url": link,
+            }
+
+    import types
+    monkeypatch.setitem(sys.modules, "yt_dlp", types.SimpleNamespace(YoutubeDL=YdlFalso))
+
+
+def test_perfil_do_soundcloud_le_so_os_episodios_escolhidos(monkeypatch):
+    lidos = []
+    _yt_dlp_falso_soundcloud(monkeypatch, lidos)
+    videos = t.expandir_soundcloud("https://soundcloud.com/naruhodopodcast/tracks", entrada=lambda _: "")
+    assert [video.id for video in videos] == ["sc1234"]  # Enter = só o mais recente
+    assert lidos == ["https://soundcloud.com/naruhodopodcast/tracks", "https://soundcloud.com/naruhodopodcast/naruhodo-234"]
+    video = videos[0]
+    assert (video.canal, video.origem, video.eh_podcast) == ("Naruhodo!", "soundcloud", True)
+    assert t.PADRAO_ID_NO_ARQUIVO.search(t.nome_de_arquivo(video)).group(1) == "sc1234"
+
+
+def test_perfil_do_soundcloud_com_todos(monkeypatch):
+    _yt_dlp_falso_soundcloud(monkeypatch, [])
+    videos = t.expandir_soundcloud("https://soundcloud.com/naruhodopodcast/tracks", entrada=lambda _: "todos")
+    assert [video.id for video in videos] == ["sc1234", "sc1123"]  # o set dentro do perfil fica de fora
+
+
+def test_faixa_do_soundcloud_nao_pergunta_quantos(monkeypatch):
+    _yt_dlp_falso_soundcloud(monkeypatch, [])
+    videos = t.expandir_soundcloud(
+        "https://soundcloud.com/naruhodopodcast/replay-123", entrada=lambda _: pytest.fail("não deveria perguntar")
+    )
+    assert [video.id for video in videos] == ["sc1123"]
